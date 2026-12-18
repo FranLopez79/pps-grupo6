@@ -46,48 +46,30 @@ jobs:
         with:
           args: './...'
 
-          sast:
-    runs-on: ubuntu-latest
-    needs: build-and-test
-    steps:
-      - name: Descargar código del repositorio
-        uses: actions/checkout@v4
+    deploy:
+      runs-on: ubuntu-latest
+      needs: [build-and-test, sast]
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      steps:
+        - name: Descargar código del repositorio
+          uses: actions/checkout@v4
 
-      - name: Configurar Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-          cache: true
+        - name: Configurar Go
+          uses: actions/setup-go@v5
+          with:
+            go-version: '1.23'
+            cache: true
 
-      - name: Ejecutar gosec (SAST)
-        uses: securego/gosec-action@master
-        with:
-          args: './...'
+        - name: Compilar binario para Linux
+          run: GOOS=linux GOARCH=amd64 go build -o app .
 
-          deploy:
-    runs-on: ubuntu-latest
-    needs: [build-and-test, sast]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    steps:
-      - name: Descargar código del repositorio
-        uses: actions/checkout@v4
+        - name: Configurar clave SSH
+          run: |
+            mkdir -p ~/.ssh
+            echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
+            chmod 600 ~/.ssh/id_deploy
+            ssh-keyscan -p "${{ secrets.DEPLOY_PORT }}" -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
 
-      - name: Configurar Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-          cache: true
-
-      - name: Compilar binario para Linux
-        run: GOOS=linux GOARCH=amd64 go build -o app .
-
-      - name: Configurar clave SSH
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -p "${{ secrets.DEPLOY_PORT }}" -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
-
-      - name: Copiar binario y recursos al servidor
-        run: |
-          scp -P "${{ secrets.DEPLOY_PORT }}" -i ~/.ssh/id_deploy app "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/opt/mi-app-go/app"
+        - name: Copiar binario y recursos al servidor
+          run: |
+            scp -P "${{ secrets.DEPLOY_PORT }}" -i ~/.ssh/id_deploy app "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/opt/mi-app-go/app"
