@@ -1,5 +1,4 @@
 name: CI/CD Go Pipeline
-
 on:
   push:
     branches: [ "main" ]
