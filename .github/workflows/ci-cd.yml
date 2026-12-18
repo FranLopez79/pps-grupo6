@@ -40,10 +40,16 @@ jobs:
           go-version: '1.27.5'
           cache: true
 
-      - name: Ejecutar gosec (SAST)
-        uses: securego/gosec-action@master
-        with:
-          args: './...'
+      - name: Instalar gosec
+        run: go install github.com/securego/gosec/v2/cmd/gosec@latest
+
+      - name: Ejecutar análisis SAST con gosec
+        run: $(go env GOPATH)/bin/gosec ./...
+
+#      - name: Ejecutar gosec (SAST)
+#        uses: securego/gosec-action@master
+#        with:
+#          args: './...'
    
   deploy:
     runs-on: ubuntu-latest
