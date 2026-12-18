@@ -16,7 +16,7 @@ jobs:
       - name: Configurar Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.8.7'
+          go-version: '1.18'
           cache: true
 
       - name: Verificar dependencias
@@ -38,7 +38,7 @@ jobs:
       - name: Configurar Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.8.7'
+          go-version: '1.18'
           cache: true
 
       - name: Ejecutar gosec (SAST)
@@ -57,7 +57,7 @@ jobs:
       - name: Configurar Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.8.7'
+          go-version: '1.18'
           cache: true
 
       - name: Compilar binario para Linux
