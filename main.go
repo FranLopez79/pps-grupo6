@@ -13,7 +13,7 @@ func main() {
         mux.HandleFunc("/", handler)
         mux.HandleFunc("/health", handler)
         srv := &http.Server{
-                Addr:              ":8080",
+                Addr:              ":9090",
                 Handler:           mux,
                 ReadHeaderTimeout: 5 * time.Second,
         }
