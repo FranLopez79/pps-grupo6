@@ -66,15 +66,31 @@ jobs:
           cache: true
 
       - name: Compilar binario para Linux
-        run: GOOS=linux GOARCH=amd64 go build -o app .
+        run: GOOS=linux GOARCH=amd64 go build -o pps-grupo6 .
 
-      - name: Configurar clave SSH
+      - name: Configurar túnel SSH por Bastión
         run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -p "${{ secrets.DEPLOY_PORT }}" -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
-
-      - name: Copiar binario y recursos al servidor
+                mkdir -p ~/.ssh
+                echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+                chmod 600 ~/.ssh/deploy_key
+                cat << 'EOF' > ~/.ssh/config
+                Host bastion
+                  HostName ${{ secrets.BASTION_HOST }}
+                  Port ${{ secrets.BASTION_PORT }}
+                  User ${{ secrets.BASTION_USER }}
+                  IdentityFile ~/.ssh/deploy_key
+                  StrictHostKeyChecking no
+      
+                Host produccion
+                  HostName ${{ secrets.PROD_HOST }}
+                  User deploy
+                  ProxyJump bastion
+                  IdentityFile ~/.ssh/deploy_key
+                  StrictHostKeyChecking no
+                EOF
+      
+      - name: Copiar binario y reiniciar servicio en Producción
         run: |
-          scp -P "${{ secrets.DEPLOY_PORT }}" -i ~/.ssh/id_deploy app "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/opt/mi-app-go/app"
+                scp pps-grupo6 produccion:/opt/pps-grupo6/pps-grupo6
+                scp -r static produccion:/opt/pps-grupo6/ || true
+                ssh produccion "chmod +x /opt/pps-grupo6/pps-grupo6 && sudo systemctl restart pps-grupo6 && sudo systemctl status pps-grupo6 --no-pager"
