@@ -91,6 +91,6 @@ jobs:
       
       - name: Copiar binario y reiniciar servicio en Producción
         run: |
-                scp pps-grupo6 produccion:/opt/pps-grupo6/pps-grupo6
+                scp pps-grupo6 produccion:/opt/pps-grupo6/pps-grupo6.new
                 scp -r static produccion:/opt/pps-grupo6/ || true
-                ssh produccion "chmod +x /opt/pps-grupo6/pps-grupo6 && sudo systemctl restart pps-grupo6 && sudo systemctl status pps-grupo6 --no-pager"
+                ssh produccion "chmod +x /opt/pps-grupo6/pps-grupo6.new && mv -f /opt/pps-grupo6/pps-grupo6.new /opt/pps-grupo6/pps-grupo6 && sudo systemctl restart pps-grupo6 && sudo systemctl status pps-grupo6 --no-pager"
