@@ -41,7 +41,7 @@ func main() {
 	mux.HandleFunc("/error", errorHandler)
 
 	srv := &http.Server{
-		Addr:              ":8080",
+		Addr:              ":9090",
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
