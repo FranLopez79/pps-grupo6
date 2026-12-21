@@ -1,0 +1,96 @@
+name: CI/CD Go Pipeline
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: true
+
+      - name: Verificar dependencias
+        run: go mod tidy
+
+      - name: Compilar aplicación Go
+        run: go build -v -o app .
+
+      - name: Ejecutar tests
+        run: go test -v ./...
+
+  sast:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: true
+
+      - name: Instalar gosec
+        run: go install github.com/securego/gosec/v2/cmd/gosec@latest
+
+      - name: Ejecutar análisis SAST con gosec
+        run: $(go env GOPATH)/bin/gosec ./...
+
+#      - name: Ejecutar gosec (SAST)
+#        uses: securego/gosec-action@master
+#        with:
+#          args: './...'
+   
+  deploy:
+    runs-on: ubuntu-latest
+    needs: [build-and-test, sast]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: true
+
+      - name: Compilar binario para Linux
+        run: GOOS=linux GOARCH=amd64 go build -o pps-grupo6 .
+
+      - name: Configurar túnel SSH por Bastión
+        run: |
+                mkdir -p ~/.ssh
+                echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+                chmod 600 ~/.ssh/deploy_key
+                cat << 'EOF' > ~/.ssh/config
+                Host bastion
+                  HostName ${{ secrets.BASTION_HOST }}
+                  Port ${{ secrets.BASTION_PORT }}
+                  User ${{ secrets.BASTION_USER }}
+                  IdentityFile ~/.ssh/deploy_key
+                  StrictHostKeyChecking no
+      
+                Host produccion
+                  HostName ${{ secrets.PROD_HOST }}
+                  User deploy
+                  ProxyJump bastion
+                  IdentityFile ~/.ssh/deploy_key
+                  StrictHostKeyChecking no
+                EOF
+      
+      - name: Copiar binario y reiniciar servicio en Producción
+        run: |
+                scp pps-grupo6 produccion:/opt/pps-grupo6/pps-grupo6
+                scp -r static produccion:/opt/pps-grupo6/ || true
+                ssh produccion "chmod +x /opt/pps-grupo6/pps-grupo6 && sudo systemctl restart pps-grupo6 && sudo systemctl status pps-grupo6 --no-pager"
